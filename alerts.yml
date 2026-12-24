@@ -1,0 +1,8 @@
+groups:
+  - name: cloth
+    rules:
+      - alert: WebDown
+        expr: up{job="web"} == 0
+        for: 30s
+        labels: {severity: critical}
+        annotations: {summary: "库存系统宕机"}
