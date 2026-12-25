@@ -1,0 +1,131 @@
+apiVersion: v1
+kind: Secret
+metadata: {name: cloth-db}
+type: Opaque
+stringData:
+  password: {{ .Values.db.password | quote }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: cloth-db-data}
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: {requests: {storage: 1Gi}}
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: {name: cloth-db}
+spec:
+  serviceName: cloth-db
+  replicas: 1
+  selector: {matchLabels: {app: cloth-db}}
+  template:
+    metadata: {labels: {app: cloth-db}}
+    spec:
+      containers:
+        - name: db
+          image: {{ .Values.db.image }}
+          ports: [{containerPort: 5432}]
+          env:
+            - {name: POSTGRES_DB, value: cloth}
+            - {name: POSTGRES_USER, value: cloth}
+            - name: POSTGRES_PASSWORD
+              valueFrom: {secretKeyRef: {name: cloth-db, key: password}}
+          readinessProbe:
+            exec: {command: ["pg_isready", "-U", "cloth", "-d", "cloth"]}
+            periodSeconds: 5
+          resources: {requests: {cpu: 100m, memory: 128Mi}, limits: {cpu: 500m, memory: 512Mi}}
+          volumeMounts: [{name: data, mountPath: /var/lib/postgresql/data, subPath: pgdata}]
+      volumes:
+        - {name: data, persistentVolumeClaim: {claimName: cloth-db-data}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: cloth-db}
+spec:
+  clusterIP: None
+  selector: {app: cloth-db}
+  ports: [{port: 5432, targetPort: 5432}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: cloth-api}
+spec:
+  replicas: {{ .Values.api.replicas }}
+  selector: {matchLabels: {app: cloth-api}}
+  template:
+    metadata: {labels: {app: cloth-api}}
+    spec:
+      containers:
+        - name: api
+          image: {{ .Values.api.image }}
+          ports: [{containerPort: 8000}]
+          env:
+            - name: DB_PASSWORD
+              valueFrom: {secretKeyRef: {name: cloth-db, key: password}}
+            - {name: DATABASE_URL, value: "postgresql://cloth:$(DB_PASSWORD)@cloth-db:5432/cloth"}
+          readinessProbe: {httpGet: {path: /health, port: 8000}, periodSeconds: 5}
+          livenessProbe: {httpGet: {path: /health, port: 8000}, periodSeconds: 15}
+          resources: {requests: {cpu: 100m, memory: 128Mi}, limits: {cpu: 500m, memory: 512Mi}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: cloth-api}
+spec:
+  selector: {app: cloth-api}
+  ports: [{port: 8000, targetPort: 8000}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: cloth-web}
+spec:
+  replicas: {{ .Values.web.replicas }}
+  selector: {matchLabels: {app: cloth-web}}
+  template:
+    metadata: {labels: {app: cloth-web}}
+    spec:
+      containers:
+        - name: web
+          image: {{ .Values.web.image }}
+          ports: [{containerPort: 80}]
+          readinessProbe: {httpGet: {path: /, port: 80}, periodSeconds: 5}
+          livenessProbe: {httpGet: {path: /, port: 80}, periodSeconds: 15}
+          resources: {requests: {cpu: 50m, memory: 64Mi}, limits: {cpu: 250m, memory: 128Mi}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: cloth-web}
+spec:
+  selector: {app: cloth-web}
+  ports: [{port: 80, targetPort: 80}]
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: cloth
+  annotations:
+    nginx.ingress.kubernetes.io/use-regex: "true"
+    nginx.ingress.kubernetes.io/rewrite-target: /$2
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: {{ .Values.ingress.host }}
+      http:
+        paths:
+          - path: /api(/|$)(.*)
+            pathType: ImplementationSpecific
+            backend: {service: {name: cloth-api, port: {number: 8000}}}
+          - path: /()(.*)
+            pathType: ImplementationSpecific
+            backend: {service: {name: cloth-web, port: {number: 80}}}
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata: {name: cloth-api}
+spec:
+  scaleTargetRef: {apiVersion: apps/v1, kind: Deployment, name: cloth-api}
+  minReplicas: 2
+  maxReplicas: 5
+  metrics:
+    - type: Resource
+      resource: {name: cpu, target: {type: Utilization, averageUtilization: 70}}
