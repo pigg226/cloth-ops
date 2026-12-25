@@ -2,7 +2,12 @@ groups:
   - name: cloth
     rules:
       - alert: WebDown
-        expr: up{job="web"} == 0
+        expr: probe_success{job="web"} == 0
         for: 30s
         labels: {severity: critical}
-        annotations: {summary: "库存系统宕机"}
+        annotations: {summary: "库存系统前端宕机"}
+      - alert: ApiDown
+        expr: probe_success{job="api"} == 0
+        for: 30s
+        labels: {severity: critical}
+        annotations: {summary: "库存系统API宕机"}
