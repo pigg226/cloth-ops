@@ -1,0 +1,8 @@
+resources:
+  - cloth.yaml
+configMapGenerator:
+  - name: cloth-web-html
+    files:
+      - index.html=../web/index.html
+generatorOptions:
+  disableNameSuffixHash: true
