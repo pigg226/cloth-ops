@@ -63,6 +63,35 @@ services:
     depends_on:
       - prometheus
 
+  db:
+    image: postgres:16-alpine
+    container_name: cloth-db
+    environment:
+      - POSTGRES_DB=cloth
+      - POSTGRES_USER=cloth
+      - POSTGRES_PASSWORD=${DB_PASSWORD:?set DB_PASSWORD in .env}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cloth -d cloth"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  api:
+    build: ./backend
+    container_name: cloth-api
+    ports:
+      - "8000:8000"
+    environment:
+      - DATABASE_URL=postgresql://cloth:${DB_PASSWORD:?set DB_PASSWORD in .env}@db:5432/cloth
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
 volumes:
   prometheus-data:
   grafana-data:
+  db-data:
