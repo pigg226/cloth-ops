@@ -25,7 +25,7 @@ jobs:
           docker build -t ghcr.io/pigg226/cloth-web:latest -t ghcr.io/pigg226/cloth-web:${{ github.sha }} ./web
           docker build -t ghcr.io/pigg226/cloth-api:latest -t ghcr.io/pigg226/cloth-api:${{ github.sha }} ./backend
       - name: Scan api image
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: ghcr.io/pigg226/cloth-api:latest
           format: table
