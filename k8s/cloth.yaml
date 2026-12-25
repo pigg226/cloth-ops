@@ -12,6 +12,11 @@ spec:
           image: nginx:alpine
           ports: [{containerPort: 80}]
           resources: {requests: {cpu: 50m, memory: 64Mi}, limits: {cpu: 200m, memory: 128Mi}}
+          volumeMounts:
+            - {name: html, mountPath: /usr/share/nginx/html/index.html, subPath: index.html}
+      volumes:
+        - name: html
+          configMap: {name: cloth-web-html}
 ---
 apiVersion: v1
 kind: Service
