@@ -1,0 +1,11 @@
+web:
+  image: ghcr.io/pigg226/cloth-web:latest
+  replicas: 2
+api:
+  image: ghcr.io/pigg226/cloth-api:latest
+  replicas: 2
+db:
+  image: postgres:16-alpine
+  password: change-me-in-values-local
+ingress:
+  host: cloth.local
