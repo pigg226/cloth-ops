@@ -22,6 +22,7 @@ node-exporter (主机指标) ──► Prometheus (9090, 采集+存储, 保留7�
 
 ```bash
 cd cloth-ops
+cp .env.example .env   # 改掉里面的 Grafana 密码
 docker compose up -d        # 后台启动全部服务
 docker compose ps           # 查看状态
 docker compose logs -f      # 看日志
@@ -32,7 +33,7 @@ docker compose down -v      # 停止并删数据卷
 访问：
 - 入库系统 http://localhost:8080
 - Prometheus http://localhost:9090
-- Grafana http://localhost:3000 （admin / admin123，首次登录改密码）
+- Grafana http://localhost:3000 （admin / 你在 .env 里设置的密码）
 
 Grafana 导入主机看板：Dashboards → Import → 输入 ID 1860（Node Exporter Full）。
 
@@ -63,5 +64,13 @@ Grafana 导入主机看板：Dashboards → Import → 输入 ID 1860（Node Exp
 2. 把本项目文件夹拷到笔记本固态盘（别放外接机械硬盘，会慢）
 3. 在项目目录执行 `docker compose up -d`，首次会拉镜像，约1GB
 4. 浏览器打开 localhost:8080 / 9090 / 3000 验证
-5. Grafana 导入 1860 看板，改 admin 密码
+5. Grafana 导入 1860 看板（密码在 .env 里，不要提交到 Git）
 6. 练排障：`docker compose logs`、`docker stats`、停掉 web 看健康检查和告警
+
+## Kubernetes
+
+```bash
+kind create cluster --name cloth
+kubectl apply -k k8s/   # ConfigMap 挂载 web/index.html，30080 显示库存系统
+kubectl get pods
+```
